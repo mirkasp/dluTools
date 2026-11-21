@@ -52,7 +52,8 @@ type TSysInfoFrame = class( TFrame)
   //protected
   public
     //
-    constructor Create(AOwner: TComponent); override;
+    constructor Create(AOwner: TComponent); override; overload;
+    constructor Create(AOwner: TComponent; const AAlign: TAlign); overload;
     procedure CreateWnd; override;
     //
     procedure InitVst();
@@ -98,6 +99,12 @@ begin
       then self.Parent := AOwner as TWinControl
       else raise Exception.Create( 'Parent must be TWinControl type' );
    FLang := silEn;
+end;
+
+constructor TSysInfoFrame.Create(AOwner: TComponent; const AAlign: TAlign);
+begin
+   Create(AOwner);
+   Align := AAlign;
 end;
 
 procedure TSysInfoFrame.CreateWnd;
@@ -297,7 +304,7 @@ procedure TSysInfoFrame.AddFileInfo(const AFileName: string; const AFileDesc: st
   const cNotFound = '???';
   var pdf, floc: UnicodeString;
 begin
-   pdf := LookForFile( AFileName, true, [ '.' ] );
+   pdf := LookForFile( UTF8Encode(AFileName), true, [ '.' ] );
 
    if pdf <> '' then begin
       floc := GetFileInfo( pdf ).FileVersion;
