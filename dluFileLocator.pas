@@ -2,7 +2,7 @@ unit dluFileLocator;
 
 {$IFDEF FPC}
   {$mode objfpc}{$H+}
-  {$modeswitch UNICODESTRINGS+}
+  //{$modeswitch UNICODESTRINGS+}
   {$inline on}
 {$ELSE}
   {$MESSAGE HINT 'Tested only for LAZARUS!'}
@@ -18,7 +18,7 @@ function SearchForFile( const ASearchPaths, AFileName: String; out VPath: String
 type TFileLocatorOption = (fl_current, fl_syspath);
 type TFileLocatorOptions = set of TFileLocatorOption;
 
-procedure FoldersWithFile( const AFileName: string; var FindList: TStringList; const Folders: array of AnsiString; const Options: TFileLocatorOptions );
+procedure FoldersWithFile( const AFileName: string; var FindList: TStringList; const Folders: array of String; const Options: TFileLocatorOptions );
 
 implementation
 
