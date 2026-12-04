@@ -12,7 +12,7 @@ interface
 
 uses Controls
    , Graphics
-   , VirtualTrees
+   , laz.VirtualTrees
    ;
 
 type TsiNodeType = ( sinParam, sinSubParam, sinUrl );

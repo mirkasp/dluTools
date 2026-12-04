@@ -8,7 +8,7 @@ object SysInfoFrame: TSysInfoFrame
   TabOrder = 0
   DesignLeft = 501
   DesignTop = 122
-  object vst: TVirtualStringTree
+  object vst: TLazVirtualStringTree
     Left = 0
     Height = 182
     Top = 0
@@ -34,7 +34,6 @@ object SysInfoFrame: TSysInfoFrame
     Header.Options = [hoAutoResize, hoColumnResize, hoDrag, hoShowHint, hoShowSortGlyphs, hoVisible]
     HintMode = hmHint
     ParentShowHint = False
-    RootNodeCount = 3
     ShowHint = True
     TabOrder = 0
     TreeOptions.MiscOptions = [toAcceptOLEDrop, toCheckSupport, toFullRepaintOnResize, toInitOnSave, toToggleOnDblClick, toWheelPanning, toEditOnClick]

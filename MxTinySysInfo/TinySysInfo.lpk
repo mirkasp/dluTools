@@ -51,16 +51,10 @@
     </Files>
     <RequiredPkgs>
       <Item>
+        <PackageName Value="laz.virtualtreeview_package"/>
+      </Item>
+      <Item>
         <PackageName Value="TinySmbios"/>
-      </Item>
-      <Item>
-        <PackageName Value="virtualtreeview_package"/>
-      </Item>
-      <Item>
-        <PackageName Value="LCL"/>
-      </Item>
-      <Item>
-        <PackageName Value="FCL"/>
       </Item>
     </RequiredPkgs>
     <UsageOptions>

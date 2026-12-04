@@ -15,7 +15,7 @@ interface
 uses Classes
    , Forms
    , Graphics
-   , VirtualTrees
+   , laz.VirtualTrees
    , Controls;
 
 type TSysInfoLang = ( silEn, silPl );
@@ -24,7 +24,7 @@ type TSysInfos = set of TSysInfoPosi;
 
 { TSysInfoFrame }
 type TSysInfoFrame = class( TFrame)
-    vst: TVirtualStringTree;
+    vst: TLazVirtualStringTree;
     procedure vstChecked(Sender: TBaseVirtualTree; Node: PVirtualNode);
     procedure vstDblClick( Sender: TObject) ;
     procedure VstFreeNode( Sender: TBaseVirtualTree; Node: PVirtualNode) ;
@@ -49,12 +49,10 @@ type TSysInfoFrame = class( TFrame)
     procedure AddInfoMemory;
     procedure AddInfoUser();
     procedure AddInfoComp();
-  //protected
   public
     //
     constructor Create(AOwner: TComponent); override; overload;
     constructor Create(AOwner: TComponent; const AAlign: TAlign); overload;
-    procedure CreateWnd; override;
     //
     procedure InitVst();
     //
@@ -92,6 +90,12 @@ const ALangStr: array[ TSysInfoPosi, TSysInfoLang ] of string = (
 
 { TSysInfoFrame }
 
+constructor TSysInfoFrame.Create(AOwner: TComponent; const AAlign: TAlign);
+begin
+   Create(AOwner);
+   Align := AAlign;
+end;
+
 constructor TSysInfoFrame.Create(AOwner: TComponent);
 begin
    inherited Create(AOwner);
@@ -99,23 +103,16 @@ begin
       then self.Parent := AOwner as TWinControl
       else raise Exception.Create( 'Parent must be TWinControl type' );
    FLang := silEn;
-end;
-
-constructor TSysInfoFrame.Create(AOwner: TComponent; const AAlign: TAlign);
-begin
-   Create(AOwner);
-   Align := AAlign;
-end;
-
-procedure TSysInfoFrame.CreateWnd;
-begin
-   inherited CreateWnd;
+   //
+   // InitVst musi się wykonać przed AddStandardInfo/AddInfoEx,
+   // bo zaczyna od RootNodeCount := 0 (kasuje węzły z LFM)
    InitVst();
 end;
 
 procedure TSysInfoFrame.PreInitVst();
 begin
    with vst do begin
+      ParentColor       := true;
       Indent            := 10;
       DefaultNodeHeight := 15;
       CheckImageKind    := ckLightCheck;
@@ -302,17 +299,22 @@ end;
 
 procedure TSysInfoFrame.AddFileInfo(const AFileName: string; const AFileDesc: string);
   const cNotFound = '???';
-  var pdf, floc: UnicodeString;
+  var path : UnicodeString;
+      ver  : UnicodeString;
 begin
-   pdf := LookForFile( UTF8Encode(AFileName), true, [ '.' ] );
+   // LookForFile pracuje na AnsiString (UTF-8): konwersja tylko tutaj
+   path := UTF8Decode( LookForFile( UTF8Encode(AFileName), true, [ '.' ] ) );
 
-   if pdf <> '' then begin
-      floc := GetFileInfo( pdf ).FileVersion;
-      if floc = '' then floc := cNotFound;
-   end else floc := cNotFound;
+   ver := '';
+   if path <> '' then ver := GetFileInfo( path ).FileVersion;
+   if ver = '' then ver := cNotFound;
 
-   AddInfoEx( nil, AFileDesc,  floc, pdf );
+   // same UnicodeString, więc wybiera się przeciążenie UnicodeString (bez UTF8Decode w środku)
+   AddInfoEx( nil, AFileDesc, ver, path );
 end;
+
+
+
 
 procedure TSysInfoFrame.VstPaintText( Sender: TBaseVirtualTree;
                                           const TargetCanvas: TCanvas;
