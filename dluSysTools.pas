@@ -62,7 +62,7 @@ var
    LAbs  : QWord;
    LSign : String;
    LExact: String;
-   LBase : QWord;
+   LBase : QWord = 0;
    LDiv  : QWord;
    LIdx  : Integer;
    LValue: Double;
@@ -115,24 +115,23 @@ end;
 
 
 // Opens a document or URL using the operating system's default handler.
-function OpenDocument( const ADocumentName: UnicodeString ): Boolean;
+function OpenDocument(const ADocumentName: UnicodeString): Boolean;
 begin
    Result := OpenURL(UTF8Encode(ADocumentName));
 end;
 
 
 // Opens a document or URL supplied as an ANSI string.
-function OpenDocument( const ADocumentName: AnsiString ): Boolean;
+function OpenDocument(const ADocumentName: AnsiString): Boolean;
 begin
    Result := OpenURL(ADocumentName);
 end;
 
 
 // Formats a string using the specified arguments and returns Unicode text.
-function xFormat( const AFormat: string;
-                  const AParams: array of const ): UnicodeString;
+function xFormat(const AFormat: string; const AParams: array of const): UnicodeString;
 begin
-   Result := UnicodeFormat(AFormat, AParams);
+   Result := UTF8Decode(Format(AFormat, AParams));
 end;
 
 end.
