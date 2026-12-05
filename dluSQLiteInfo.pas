@@ -2,40 +2,41 @@ unit dluSQLiteInfo;
 
 {$mode ObjFPC}{$H+}
 {$modeswitch UNICODESTRINGS+}
-{$IFNDEF FPC}{$WARN ONLY FOR LAZARUS!}{$ENDIF}
 
 interface
 
 { TuSQLiteInfo }
 type TuSQLiteInfo = class
    strict private
-      fSQLiteEng        : UnicodeString;
-      fSQLiteEngInt     : UnicodeString;
-      fSQLiteEngVer     : UnicodeString;
-      fSQLiteEngBitness : UnicodeString;
+      FRequestedEngineFile : UnicodeString;   // Ścieżka/nazwa przekazana przez użytkownika
+      FResolvedEngineFile  : UnicodeString;   // Znaleziona ścieżka biblioteki
+      FEngineFileVersion   : UnicodeString;   // Wersja biblioteki
+      FEngineFileBitness   : UnicodeString;   // Architektura biblioteki
       //
-      fSQLiteDbFile     : UnicodeString;
+      FSQLiteDbFile        : UnicodeString;
       //
-      function GetSQLiteEngineInfo: UnicodeString;
-      procedure PrepareSQLiteEngInfo();
-      procedure SetSQLiteDbFile( const AValue: string );
-      procedure Initialize( const ASQLiteFileName: UnicodeString );
+      function GetEngineInfo: UnicodeString;
+      function ResolveEngineFile: UnicodeString;
+      procedure ReadEngineMetadata;
+      procedure Setup(const ASQLiteFileName: UnicodeString);
    public
+      const SQLiteEngineDefaultFileName = 'sqlite3.dll';
       //
-      constructor Create( const ASQLiteFileName: AnsiString = '' ); overload;
-      constructor Create( const ASQLiteFileName: UnicodeString = '' ); overload;
-      destructor Destroy; override;
-      //
-      property SQLiteEng        : string  read fSQLiteEngInt;
-      property SQLiteEngVer     : string  read fSQLiteEngVer;
-      property SQLiteEngBitness : string  read fSQLiteEngBitness;
-      property SQLiteEngineInfo : string  read GetSQLiteEngineInfo;
-      //
-      property SQLiteDbFile     : string  read fSQLiteDbFile write SetSQLiteDbFile;
+      constructor Create(const ASQLiteFileName: AnsiString); overload;
+      constructor Create(const ASQLiteFileName: UnicodeString); overload;
+      constructor Create; overload;
+
+      property SQLiteEngineRequestedFile : UnicodeString read FRequestedEngineFile;
+      property SQLiteEngineFile    : UnicodeString read FResolvedEngineFile;
+      property SQLiteEngineVersion : UnicodeString read FEngineFileVersion;
+      property SQLiteEngineBitness : UnicodeString read FEngineFileBitness;
+      property SQLiteEngineInfo    : UnicodeString read GetEngineInfo;
+      property SQLiteDbFile        : UnicodeString read FSQLiteDbFile write FSQLiteDbFile;
 end;
 
-function GetSQLiteEngineInfo( const ASQLiteFileName: AnsiString = '' ): AnsiString; overload;
-function GetSQLiteEngineInfo( const ASQLiteFileName: UnicodeString = '' ): UnicodeString; overload;
+function GetSQLiteEngineInfo(const ASQLiteFileName: AnsiString): AnsiString; overload;
+function GetSQLiteEngineInfo(const ASQLiteFileName: UnicodeString): UnicodeString; overload;
+function GetSQLiteEngineInfo(): AnsiString; overload;
 
 implementation
 
@@ -44,94 +45,102 @@ uses SysUtils
    , dluFileLocator
    ;
 
-const SQLiteEngDefaultName = 'sqlite3.dll';
-
-function GetSQLiteEngineInfo( const ASQLiteFileName: AnsiString ): AnsiString;
+function GetSQLiteEngineInfo(const ASQLiteFileName: UnicodeString): UnicodeString;
+   var SQLiteInfo: TuSQLiteInfo;
 begin
-   with TuSQLiteInfo.Create( ASQLiteFileName ) do begin
-      Result := AnsiString( SQLiteEngineInfo );
-      Free;
+   SQLiteInfo := TuSQLiteInfo.Create(ASQLiteFileName);
+   try
+      Result := SQLiteInfo.SQLiteEngineInfo;
+   finally
+      SQLiteInfo.Free;
    end;
 end;
 
-function GetSQLiteEngineInfo( const ASQLiteFileName: UnicodeString = '' ): UnicodeString;
+function GetSQLiteEngineInfo(const ASQLiteFileName: AnsiString): AnsiString;
 begin
-   with TuSQLiteInfo.Create( ASQLiteFileName ) do begin
-      Result := SQLiteEngineInfo;
-      Free;
-   end;
+   // Rzutowania respektują tag strony kodowej (w przeciwieństwie do UTF8Decode/UTF8Encode)
+   Result := AnsiString(GetSQLiteEngineInfo(UnicodeString(ASQLiteFileName)));
 end;
 
+function GetSQLiteEngineInfo(): AnsiString;
+begin
+   Result := AnsiString(GetSQLiteEngineInfo(UnicodeString('')));
+end;
 
 { TuSQLiteInfo }
 
 constructor TuSQLiteInfo.Create(const ASQLiteFileName: AnsiString);
 begin
    inherited Create;
-   Initialize( UnicodeString( ASQLiteFileName ) );
+   Setup(UnicodeString(ASQLiteFileName));
 end;
 
 constructor TuSQLiteInfo.Create(const ASQLiteFileName: UnicodeString);
 begin
    inherited Create;
-   Initialize( ASQLiteFileName );
+   Setup(ASQLiteFileName);
 end;
 
-procedure TuSQLiteInfo.Initialize(const ASQLiteFileName: UnicodeString);
+constructor TuSQLiteInfo.Create;
 begin
-   fSQLiteEngBitness := '';
-   fSQLiteEngInt     := '';
-
-   fSQLiteEng        := ASQLiteFileName;
-   if fSQLiteEng <> '' then begin
-      fSQLiteEng := ExpandFileName( fSQLiteEng );
-      if FileExists( fSQLiteEng ) then fSQLiteEngInt := fSQLiteEng;
-   end;
-
-   PrepareSQLiteEngInfo();
-
-   fSQLiteDbFile := '';
+   inherited Create;
+   Setup('');
 end;
 
-destructor TuSQLiteInfo.Destroy;
+procedure TuSQLiteInfo.Setup(const ASQLiteFileName: UnicodeString);
 begin
-   inherited Destroy;
+   FRequestedEngineFile := ASQLiteFileName;
+   FEngineFileVersion       := '';
+   FEngineFileBitness       := '';
+   FSQLiteDbFile        := '';
+
+   FResolvedEngineFile  := ResolveEngineFile;
+   ReadEngineMetadata;
 end;
 
-procedure TuSQLiteInfo.PrepareSQLiteEngInfo;
-  //var s : UnicodeString;
+function TuSQLiteInfo.ResolveEngineFile: UnicodeString;
+   var Name, Candidate: UnicodeString;
 begin
-   if fSQLiteEngInt = '' then begin
-      if FileExists( SQLiteEngDefaultName ) then begin
-         fSQLiteEngInt := ExtractFilePath( ParamStr(0) ) + SQLiteEngDefaultName;
-      end else begin
-         //if SearchForFile( GetEnvironmentVariable( UnicodeString('PATH') ), SQLiteEngDefaultName, s ) then begin
-         //   fSQLiteEngInt := s;
-         //end;
-         fSQLiteEngInt := LookForFile( SQLiteEngDefaultName, true, [] );
+   Result := '';
+
+   if FRequestedEngineFile <> '' then begin
+      // Podano ścieżkę z katalogiem: sprawdzamy tylko ją, bez podstawiania innej biblioteki
+      if ExtractFilePath(FRequestedEngineFile) <> '' then begin
+         Candidate := ExpandFileName(FRequestedEngineFile);
+         if FileExists(Candidate) then Result := Candidate;
+         Exit;
       end;
+      Name := FRequestedEngineFile;   // sama nazwa pliku
+   end else begin
+      Name := SQLiteEngineDefaultFileName;
    end;
 
-   if fSQLiteEngInt <> '' then begin
-      with dluFileInfo.GetFileInfo( UnicodeString( fSQLiteEngInt ) ) do begin
-         fSQLiteEngVer := FileVersion;
-      end;
-      fSQLiteEngBitness := GetPETypeStr( WideString( fSQLiteEngInt ) );
-   end;
+   // 1. Katalog aplikacji (ExtractFilePath zwraca już końcowy separator)
+   Candidate := ExtractFilePath(ParamStr(0)) + Name;
+   if FileExists(Candidate) then Exit(Candidate);
 
+   // 2. dluFileLocator (String tam == AnsiString), jawne konwersje
+   Result := UnicodeString(LookForFile(AnsiString(Name), true, []));
 end;
 
-function TuSQLiteInfo.GetSQLiteEngineInfo: string;
+procedure TuSQLiteInfo.ReadEngineMetadata;
+   var PEType: TPEType;
 begin
-   Result := SQLiteEngVer + ' (' + fSQLiteEngBitness + ')';
+   if FResolvedEngineFile = '' then Exit;
+
+   FEngineFileVersion := GetFileVersion(FResolvedEngineFile);
+
+   PEType := GetPEType(FResolvedEngineFile);
+   if PEType <> pe_unknown then FEngineFileBitness := cPEType[PEType];
 end;
 
-procedure TuSQLiteInfo.SetSQLiteDbFile( const AValue: string );
+function TuSQLiteInfo.GetEngineInfo: UnicodeString;
 begin
-  if fSQLiteDbFile = AValue
-     then exit;
-  fSQLiteDbFile := AValue;
+   if FEngineFileVersion = '' then Exit('');
+
+   Result := FEngineFileVersion;
+   if FEngineFileBitness <> '' then
+      Result := Result + ' (' + FEngineFileBitness + ')';
 end;
 
 end.
-
